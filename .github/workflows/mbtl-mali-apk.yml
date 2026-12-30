@@ -13,7 +13,7 @@ jobs:
   build-apk:
     name: Build MBTL Mali-G57 Debug APK (arm64-v8a)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
@@ -24,6 +24,16 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Linux build dependencies for on-device packer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh ninja-build
 
       - name: Set up Rust 1.100.1 for aarch64-linux-android
         run: |
@@ -52,6 +62,11 @@ jobs:
             "ndk;28.2.13676358" \
             "cmake;3.22.1"
 
+      - name: Build on-device packer stage
+        run: |
+          chmod +x scripts/ondevice-stage.sh
+          zsh scripts/ondevice-stage.sh "$RUNNER_TEMP/mbtl-pack-stage" all
+
       - name: Set up Gradle with caching
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -66,21 +81,39 @@ jobs:
             -PnxApp=mbtlmali \
             -PnxGenericHost=false \
             -PnxLabel="MBTL Native Mali" \
-            -PnxPackEngine=fake \
+            -PnxPackEngine=native \
+            -PnxPackStage="$RUNNER_TEMP/mbtl-pack-stage/stage" \
             --stacktrace
 
-      - name: Upload APK artifact
+      - name: Package MBTL Mali .pnk kit
+        run: |
+          python3 -c "
+          import pathlib, zipfile
+          src = pathlib.Path('kits/mbtl-mali')
+          out = pathlib.Path('mbtl-mali-01001E30126A0000.pnk')
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(src.rglob('*')):
+                  if p.is_file():
+                      z.write(p, p.relative_to(src).as_posix())
+          print(f'Created {out} ({out.stat().st_size} bytes)')
+          "
+
+      - name: Upload APK and .pnk artifacts
         uses: actions/upload-artifact@v4
         with:
           name: mbtl-native-mali-arm64-v8a-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            mbtl-mali-01001E30126A0000.pnk
           if-no-files-found: error
 
-      - name: Create GitHub Release and attach APK
+      - name: Create GitHub Release and attach APK and .pnk kit
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/*.apk
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            mbtl-mali-01001E30126A0000.pnk
           generate_release_notes: true
           draft: false
           prerelease: false
