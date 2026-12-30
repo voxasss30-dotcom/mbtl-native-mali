@@ -1,0 +1,16 @@
+# Melty Blood: Type Lumina (01001E30126A0000) — Mali-G57 MC2 Safe Fallback Preset
+# Target: Infinix Hot 60 Pro+ (MediaTek Helio G200, ARM Mali-G57 MC2, 8 GB RAM, Android 15)
+# Use this if env-mali-perf.txt shows black screen, descriptor glitches, or crashes.
+# Copy into: Android/data/<package>/files/env.txt
+
+# Conservative shader prewarm (1 thread to reduce memory spikes & driver load)
+DM_VK_PREWARM=1
+DM_VK_PREWARM_SEED=0
+DM_VK_PSO_SLOTS=1
+
+# Disable push descriptors and optional Qualcomm/Turnip fast paths
+DM_VK_PUSH_DESC=0
+DM_VK_PUSH_DELTA=0
+DM_VK_GS_FILL=0
+DM_VK_VIN_SCALED_CVT=0
+DM_VK_FD_ALIAS=1
